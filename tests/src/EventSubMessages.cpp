@@ -12,6 +12,7 @@
 #include "mocks/Logging.hpp"
 #include "mocks/TwitchIrcServer.hpp"
 #include "providers/twitch/eventsub/Connection.hpp"
+#include "providers/twitch/PubSubManager.hpp"
 #include "Test.hpp"
 #include "util/QCompareTransparent.hpp"
 
@@ -189,6 +190,7 @@ class MockApplication : public mock::BaseApplication
 public:
     MockApplication()
         : highlights(this->settings, &this->accounts)
+        , pubSub("wss://127.0.0.1:9050")
     {
     }
 
@@ -217,11 +219,17 @@ public:
         return &this->linkResolver;
     }
 
+    PubSub *getTwitchPubSub() override
+    {
+        return &this->pubSub;
+    }
+
     mock::EmptyLogging logging;
     mock::EmptyLinkResolver linkResolver;
     mock::MockTwitchIrcServer twitch;
     AccountController accounts;
     HighlightController highlights;
+    PubSub pubSub;
 };
 
 std::shared_ptr<TwitchChannel> makeMockTwitchChannel(const QString &name)
