@@ -47,7 +47,7 @@
             "elements": [
                 {
                     "element": {
-                        "color": "System",
+                        "color": "Timestamp",
                         "flags": "Timestamp",
                         "link": {
                             "type": "None",
@@ -193,9 +193,7 @@
                     "tooltip": "https://example.com/rules",
                     "trailingSpace": true,
                     "type": "LinkElement",
-                    "words": [
-                        ""
-                    ]
+                    "words": []
                 },
                 {
                     "color": "System",

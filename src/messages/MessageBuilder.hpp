@@ -163,6 +163,11 @@ public:
     TextElement *emplaceSystemTextAndUpdate(const QString &text,
                                             QString &toUpdate);
 
+    /// Like emplaceSystemTextAndUpdate, but links in `text` become clickable.
+    /// Used for user-provided text such as moderation reasons.
+    void emplaceSystemTextWithLinksAndUpdate(const QString &text,
+                                             QString &toUpdate);
+
     void addWordFromUserMessage(QStringView string,
                                 ChannelChatters *chatters = nullptr,
                                 bool allowYouTubeHandle = false);
