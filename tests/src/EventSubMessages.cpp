@@ -8,6 +8,7 @@
 #include "lib/Snapshot.hpp"
 #include "messages/Message.hpp"
 #include "mocks/BaseApplication.hpp"
+#include "mocks/LinkResolver.hpp"
 #include "mocks/Logging.hpp"
 #include "mocks/TwitchIrcServer.hpp"
 #include "providers/twitch/eventsub/Connection.hpp"
@@ -211,7 +212,13 @@ public:
         return &this->highlights;
     }
 
+    ILinkResolver *getLinkResolver() override
+    {
+        return &this->linkResolver;
+    }
+
     mock::EmptyLogging logging;
+    mock::EmptyLinkResolver linkResolver;
     mock::MockTwitchIrcServer twitch;
     AccountController accounts;
     HighlightController highlights;
