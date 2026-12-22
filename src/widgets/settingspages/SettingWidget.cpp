@@ -237,6 +237,8 @@ template SettingWidget *SettingWidget::dropdown<SoundBackend>(
     const QString &label, EnumStringSetting<SoundBackend> &setting);
 template SettingWidget *SettingWidget::dropdown<EmoteTooltipScale>(
     const QString &label, EnumStringSetting<EmoteTooltipScale> &setting);
+template SettingWidget *SettingWidget::dropdown<EmoteClickSendMode>(
+    const QString &label, EnumStringSetting<EmoteClickSendMode> &setting);
 template SettingWidget *SettingWidget::dropdown<StreamLinkPreferredQuality>(
     const QString &label,
     EnumStringSetting<StreamLinkPreferredQuality> &setting);

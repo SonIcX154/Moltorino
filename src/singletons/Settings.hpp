@@ -133,6 +133,27 @@ enum class BadgeAlignmentMode : int {
     Chatterino = 1,
 };
 
+enum class EmoteClickSendMode : std::uint8_t {
+    Off,
+    LeftClick,
+    ShiftLeftClick,
+};
+
+constexpr std::optional<std::string_view> qmagicenumDisplayName(
+    EmoteClickSendMode value) noexcept
+{
+    switch (value)
+    {
+        case EmoteClickSendMode::Off:
+            return "Off (default)";
+        case EmoteClickSendMode::LeftClick:
+            return "Left click";
+        case EmoteClickSendMode::ShiftLeftClick:
+            return "Shift + left click";
+    }
+    return {};
+}
+
 constexpr std::optional<std::string_view> qmagicenumDisplayName(
     EmoteTooltipScale value) noexcept
 {
@@ -577,6 +598,10 @@ public:
     EnumStringSetting<EmoteTooltipScale> emoteTooltipScale = {
         "/emotes/tooltipScale",
         EmoteTooltipScale::Medium,
+    };
+    EnumStringSetting<EmoteClickSendMode> emoteClickSend = {
+        "/emotes/clickToSend",
+        EmoteClickSendMode::Off,
     };
     BoolSetting showUnlistedSevenTVEmotes = {
         "/emotes/showUnlistedSevenTVEmotes", true};

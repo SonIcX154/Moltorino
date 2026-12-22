@@ -162,4 +162,24 @@ bool isSameEmote(const Emote &clicked, const std::optional<EmotePtr> &resolved)
     return resolved && *resolved && (*resolved)->id == clicked.id;
 }
 
+bool emoteClickShouldSend(EmoteClickSendMode mode,
+                          Qt::KeyboardModifiers modifiers)
+{
+    if (modifiers &
+        (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
+    {
+        return false;
+    }
+    switch (mode)
+    {
+        case EmoteClickSendMode::LeftClick:
+            return true;
+        case EmoteClickSendMode::ShiftLeftClick:
+            return modifiers.testFlag(Qt::ShiftModifier);
+        case EmoteClickSendMode::Off:
+            return false;
+    }
+    return false;
+}
+
 }  // namespace chatterino

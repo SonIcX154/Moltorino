@@ -2695,6 +2695,13 @@ MoltorinoPage::MoltorinoPage()
     SettingWidget::checkbox("Allow popup resizing", s.allowPopupResize)
         ->addTo(*view);
 
+    SettingWidget::dropdown("Click an emote in chat to send it",
+                            s.emoteClickSend)
+        ->setTooltip(
+            "Sends the emote you click if you can use it in this channel.")
+        ->addKeywords({"emote", "click", "send"})
+        ->addTo(*view);
+
     QObject::connect(miscDesc, &SignalLabel::leftMouseUp, this, [this] {
         this->logoClickCount_++;
         if (this->logoClickCount_ >= 8)
