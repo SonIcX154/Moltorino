@@ -77,7 +77,6 @@ private:
     void populateEmojis();
     void populateFavourites();
     void releaseLoadedEmotes();
-    std::optional<EmotePtr> findEmote(const EmoteName &name);
     void addFavouriteEmoji(const QString &shortCode);
     void addFavouriteEmote(const EmoteName &name);
     void removeFavouriteEmoji(const QString &shortCode);

@@ -198,6 +198,8 @@ set(SOURCE_FILES
         controllers/completion/TabCompletionModel.cpp
         controllers/completion/TabCompletionModel.hpp
 
+        controllers/emotes/EmoteAvailability.cpp
+        controllers/emotes/EmoteAvailability.hpp
         controllers/emotes/EmoteController.cpp
         controllers/emotes/EmoteController.hpp
 

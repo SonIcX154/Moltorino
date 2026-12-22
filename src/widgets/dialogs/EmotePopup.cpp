@@ -8,6 +8,7 @@
 #include "common/enums/MessageContext.hpp"
 #include "common/QLogging.hpp"
 #include "controllers/accounts/AccountController.hpp"
+#include "controllers/emotes/EmoteAvailability.hpp"
 #include "controllers/emotes/EmoteController.hpp"
 #include "controllers/hotkeys/HotkeyController.hpp"
 #include "debug/Benchmark.hpp"
@@ -65,14 +66,6 @@ ChannelPtr makeEmoteChannel()
 {
     return std::make_shared<Channel>("", Channel::Type::None,
                                      EMOTE_POPUP_MESSAGE_LIMIT);
-}
-
-std::optional<EmotePtr> findEmoteByName(const EmoteName &name,
-                                        const EmoteMap &emoteMap)
-{
-    auto it = emoteMap.find(name);
-    return it == emoteMap.cend() ? std::nullopt
-                                 : std::optional<EmotePtr>(it->second);
 }
 
 QString toEmojiShortCode(const QString &shortCodeWithColons)
@@ -184,27 +177,6 @@ void addEmoteMessages(Channel &channel, const EmoteMap &map)
         vec.emplace_back(ptr);
     }
     addEmoteMessages(channel, std::move(vec), "no emotes available");
-}
-
-QList<std::shared_ptr<const EmoteMap>> personalEmotes(const ChannelPtr &channel)
-{
-    if (!channel || !getSettings()->enableSevenTVPersonalEmotes)
-    {
-        return {};
-    }
-    auto *app = getApp();
-    auto *personal = app->getSeventvPersonalEmotes();
-    if (personal && channel->isTwitchChannel())
-    {
-        return personal->getEmoteSetsForTwitchUser(
-            app->getAccounts()->twitch.getCurrent()->getUserId());
-    }
-    if (personal && channel->isKickChannel())
-    {
-        return personal->getEmoteSetsForKickUser(
-            app->getAccounts()->kick.current()->userID());
-    }
-    return {};
 }
 
 void addEmojiMessages(Channel &channel, const std::vector<EmojiPtr> &emojiMap,
@@ -907,7 +879,7 @@ void EmotePopup::updateFavouriteEmotesAndEmojis()
     std::vector<QString> unavailableEmotes;
     for (const auto &name : getSettings()->favouriteEmotes.getValue())
     {
-        if (auto emote = this->findEmote(EmoteName{name}))
+        if (auto emote = findUsableEmote(this->channel_, EmoteName{name}))
         {
             emotes.push_back(*emote);
         }
@@ -1130,7 +1102,7 @@ void EmotePopup::populateSubEmotes()
             this->twitchChannel_ ? this->twitchChannel_->roomId() : QString{},
             this->twitchChannel_ ? this->twitchChannel_->getName() : QString{});
     }
-    for (const auto &map : personalEmotes(this->channel_))
+    for (const auto &map : personalEmoteSets(this->channel_))
     {
         addEmotes(*subChannel, *map, "7TV (Personal)");
     }
@@ -1363,7 +1335,7 @@ void EmotePopup::filterTwitchEmotes(std::shared_ptr<Channel> searchChannel,
     {
         addFiltered(*this->kickChannel_->seventvEmotes(), "7TV (Channel)");
     }
-    for (const auto &map : personalEmotes(this->channel_))
+    for (const auto &map : personalEmoteSets(this->channel_))
     {
         addFiltered(*map, "SevenTV (Personal)");
     }
@@ -1431,102 +1403,6 @@ void EmotePopup::filterEmotes(const QString &searchText)
 
     this->notebook_->hide();
     this->searchView_->show();
-}
-
-std::optional<EmotePtr> EmotePopup::findEmote(const EmoteName &name)
-{
-    if (this->channel_ && this->channel_->isTikTokChannel())
-    {
-        return findEmoteByName(name, *tikTokBuiltinEmotes());
-    }
-    if (this->youtubeChannel_)
-    {
-        return findEmoteByName(name, *this->youtubeChannel_->youtubeEmotes());
-    }
-
-    if (this->twitchChannel_)
-    {
-        auto emotesToTry = this->twitchChannel_->localTwitchEmotes();
-
-        auto emote = findEmoteByName(name, *emotesToTry);
-        if (emote)
-        {
-            return emote;
-        }
-    }
-    if (this->channel_ && this->channel_->isTwitchChannel())
-    {
-        if (auto emote =
-                getApp()->getAccounts()->twitch.getCurrent()->twitchEmote(name))
-        {
-            return emote;
-        }
-    }
-
-    const auto &settings = Settings::instance();
-    if (this->twitchChannel_)
-    {
-        if (auto emote = settings.enableFFZChannelEmotes
-                             ? this->twitchChannel_->ffzEmote(name)
-                             : std::nullopt)
-        {
-            return emote;
-        }
-
-        if (auto emote = settings.enableBTTVChannelEmotes
-                             ? this->twitchChannel_->bttvEmote(name)
-                             : std::nullopt)
-        {
-            return emote;
-        }
-
-        if (auto emote = settings.enableSevenTVChannelEmotes
-                             ? this->twitchChannel_->seventvEmote(name)
-                             : std::nullopt)
-        {
-            return emote;
-        }
-    }
-
-    if (this->kickChannel_)
-    {
-        if (auto emote = settings.enableSevenTVChannelEmotes
-                             ? this->kickChannel_->seventvEmote(name)
-                             : nullptr)
-        {
-            return emote;
-        }
-        if (auto emote = findEmoteByName(
-                name, *getApp()->getKickChatServer()->globalEmotes()))
-        {
-            return emote;
-        }
-    }
-    for (const auto &map : personalEmotes(this->channel_))
-    {
-        if (auto emote = findEmoteByName(name, *map))
-        {
-            return emote;
-        }
-    }
-
-    if (auto emote = settings.enableFFZGlobalEmotes
-                         ? getApp()->getFfzEmotes()->emote(name)
-                         : std::nullopt)
-    {
-        return emote;
-    }
-
-    if (auto emote = settings.enableBTTVGlobalEmotes
-                         ? getApp()->getBttvEmotes()->emote(name)
-                         : std::nullopt)
-    {
-        return emote;
-    }
-
-    return settings.enableSevenTVGlobalEmotes
-               ? getApp()->getSeventvEmotes()->globalEmote(name)
-               : std::nullopt;
 }
 
 void EmotePopup::saveBounds() const
