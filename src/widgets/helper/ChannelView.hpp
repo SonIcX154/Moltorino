@@ -411,6 +411,8 @@ private:
     void setSelection(const Selection &newSelection);
     void selectWholeMessage(MessageLayout *layout, int &messageIndex);
 
+    void trySendClickedEmote(const MessageLayoutElement &element,
+                             Qt::KeyboardModifiers modifiers);
     void handleMouseClick(QMouseEvent *event,
                           const MessageLayoutElement *hoveredElement,
                           MessageLayoutPtr layout);

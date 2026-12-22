@@ -31,8 +31,8 @@ TEST(EmoteClickSend, ModifierMatrix)
     EXPECT_FALSE(emoteClickShouldSend(M::LeftClick, Qt::ControlModifier));
     EXPECT_FALSE(emoteClickShouldSend(M::ShiftLeftClick, Qt::NoModifier));
     EXPECT_TRUE(emoteClickShouldSend(M::ShiftLeftClick, Qt::ShiftModifier));
-    EXPECT_FALSE(emoteClickShouldSend(
-        M::ShiftLeftClick, Qt::ShiftModifier | Qt::ControlModifier));
+    EXPECT_FALSE(emoteClickShouldSend(M::ShiftLeftClick,
+                                      Qt::ShiftModifier | Qt::ControlModifier));
 }
 
 TEST(EmoteClickSend, SameNameDifferentIdIsRejected)

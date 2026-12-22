@@ -165,8 +165,7 @@ bool isSameEmote(const Emote &clicked, const std::optional<EmotePtr> &resolved)
 bool emoteClickShouldSend(EmoteClickSendMode mode,
                           Qt::KeyboardModifiers modifiers)
 {
-    if (modifiers &
-        (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
+    if (modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
     {
         return false;
     }

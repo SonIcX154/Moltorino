@@ -12,6 +12,7 @@
 #include "controllers/commands/builtin/twitch/Pin.hpp"
 #include "controllers/commands/Command.hpp"
 #include "controllers/commands/CommandController.hpp"
+#include "controllers/emotes/EmoteAvailability.hpp"
 #include "controllers/emotes/EmoteController.hpp"
 #include "controllers/filters/FilterSet.hpp"
 #include "controllers/ignores/HiddenUserController.hpp"
@@ -7123,6 +7124,64 @@ void ChannelView::mouseReleaseEvent(QMouseEvent *event)
     }
 }
 
+void ChannelView::trySendClickedEmote(const MessageLayoutElement &element,
+                                      Qt::KeyboardModifiers modifiers)
+{
+    if (this->context_ != Context::None ||
+        !emoteClickShouldSend(getSettings()->emoteClickSend.getEnum(),
+                              modifiers))
+    {
+        return;
+    }
+
+    const auto &creator = element.getCreator();
+    if (creator.getFlags().has(MessageElementFlag::EmojiImage))
+    {
+        return;
+    }
+
+    std::vector<EmotePtr> emotes;
+    if (const auto *emoteElement = dynamic_cast<const EmoteElement *>(&creator))
+    {
+        emotes.push_back(emoteElement->getEmote());
+    }
+    else if (const auto *layered =
+                 dynamic_cast<const LayeredEmoteElement *>(&creator))
+    {
+        for (const auto &layer : layered->getEmotes())
+        {
+            emotes.push_back(layer.ptr);
+        }
+    }
+    if (emotes.empty())
+    {
+        return;
+    }
+
+    auto *split = dynamic_cast<Split *>(this->parentWidget());
+    if (split == nullptr)
+    {
+        return;
+    }
+    const auto channel = split->getChannel();
+    if (!channel)
+    {
+        return;
+    }
+
+    QStringList names;
+    for (const auto &emote : emotes)
+    {
+        if (!emote ||
+            !isSameEmote(*emote, findUsableEmote(channel, emote->name)))
+        {
+            return;
+        }
+        names.append(emote->name.string);
+    }
+    channel->sendMessage(names.join(u' '));
+}
+
 void ChannelView::handleMouseClick(QMouseEvent *event,
                                    const MessageLayoutElement *hoveredElement,
                                    MessageLayoutPtr layout)
@@ -7137,6 +7196,7 @@ void ChannelView::handleMouseClick(QMouseEvent *event,
 
             const auto link = hoveredElement->getLink();
             this->elementClicked.invoke(hoveredElement, event->modifiers());
+            this->trySendClickedEmote(*hoveredElement, event->modifiers());
             if (!getSettings()->linksDoubleClickOnly)
             {
                 this->handleLinkClick(event, link, layout.get());
