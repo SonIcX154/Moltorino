@@ -57,11 +57,9 @@ void handleModerateMessage(
     QString text;
     bool isShared = event.isFromSharedChat();
 
-    builder.emplaceSystemTextAndUpdate(event.moderatorUserLogin.qt(), text)
-        ->setLink({Link::UserInfo, event.moderatorUserLogin.qt()});
+    builder.appendUser(event.moderatorUserName, event.moderatorUserLogin, text);
     builder.emplaceSystemTextAndUpdate("timed out", text);
-    builder.emplaceSystemTextAndUpdate(action.userLogin.qt(), text)
-        ->setLink({Link::UserInfo, action.userLogin.qt()});
+    builder.appendUser(action.userName, action.userLogin, text);
 
     builder.emplaceSystemTextAndUpdate("for", text);
     builder
@@ -72,11 +70,8 @@ void handleModerateMessage(
     if (isShared)
     {
         builder.emplaceSystemTextAndUpdate("in", text);
-        builder
-            .emplaceSystemTextAndUpdate(event.sourceBroadcasterUserLogin->qt(),
-                                        text)
-            ->setLink({Link::UserInfo, event.sourceBroadcasterUserLogin->qt()})
-            ->setTrailingSpace(false);
+        builder.appendUser(*event.sourceBroadcasterUserName,
+                           *event.sourceBroadcasterUserLogin, text, false);
         builder->flags.set(MessageFlag::SharedMessage);
         if (event.sourceBroadcasterUserID)
         {
@@ -84,9 +79,11 @@ void handleModerateMessage(
         }
         builder->channelName = event.sourceBroadcasterUserLogin->qt();
     }
-
-    assert(text.endsWith(' '));
-    removeLastQS(text);
+    else
+    {
+        assert(text.endsWith(' '));
+        removeLastQS(text);
+    }
 
     if (action.reason.view().empty())
     {
