@@ -7127,7 +7127,10 @@ void ChannelView::mouseReleaseEvent(QMouseEvent *event)
 void ChannelView::trySendClickedEmote(const MessageLayoutElement &element,
                                       Qt::KeyboardModifiers modifiers)
 {
-    if (this->context_ != Context::None ||
+    // The release after a double-click (or a quick repeat click) would send
+    // the emote a second time.
+    if (this->context_ != Context::None || this->clickTimer_.isActive() ||
+        !this->selection_.isEmpty() ||
         !emoteClickShouldSend(getSettings()->emoteClickSend.getEnum(),
                               modifiers))
     {
@@ -7140,20 +7143,17 @@ void ChannelView::trySendClickedEmote(const MessageLayoutElement &element,
         return;
     }
 
-    std::vector<EmotePtr> emotes;
+    std::vector<EmotePtr> tokens;
     if (const auto *emoteElement = dynamic_cast<const EmoteElement *>(&creator))
     {
-        emotes.push_back(emoteElement->getEmote());
+        tokens.push_back(emoteElement->getEmote());
     }
     else if (const auto *layered =
                  dynamic_cast<const LayeredEmoteElement *>(&creator))
     {
-        for (const auto &layer : layered->getEmotes())
-        {
-            emotes.push_back(layer.ptr);
-        }
+        tokens = layered->getCopyTokens();
     }
-    if (emotes.empty())
+    if (tokens.empty())
     {
         return;
     }
@@ -7163,23 +7163,32 @@ void ChannelView::trySendClickedEmote(const MessageLayoutElement &element,
     {
         return;
     }
-    const auto channel = split->getChannel();
+    const auto channel = split->getSelectedChannel();
     if (!channel)
     {
         return;
     }
-
-    QStringList names;
-    for (const auto &emote : emotes)
+    // YouTube doesn't tell us which member emojis the user may use.
+    if (channel->isYouTubeChannel())
     {
-        if (!emote ||
-            !isSameEmote(*emote, findUsableEmote(channel, emote->name)))
-        {
-            return;
-        }
-        names.append(emote->name.string);
+        return;
     }
-    channel->sendMessage(names.join(u' '));
+    auto *accounts = getApp()->getAccounts();
+    if ((channel->isTwitchChannel() &&
+         accounts->twitch.getCurrent()->isAnon()) ||
+        (channel->isKickChannel() && accounts->kick.current()->isAnonymous()))
+    {
+        return;
+    }
+
+    const auto message =
+        emoteClickMessage(tokens, [&channel](const EmoteName &name) {
+            return findUsableEmote(channel, name);
+        });
+    if (message)
+    {
+        channel->sendMessage(*message);
+    }
 }
 
 void ChannelView::handleMouseClick(QMouseEvent *event,

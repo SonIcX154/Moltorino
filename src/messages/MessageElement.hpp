@@ -670,6 +670,8 @@ public:
     QString getCleanCopyString() const;
     const std::vector<Emote> &getEmotes() const;
     const std::vector<EmotePtr> &getModifiers() const;
+    /// Layers and modifiers in the order they are typed.
+    std::vector<EmotePtr> getCopyTokens() const;
     std::vector<Emote> getUniqueEmotes() const;
     const std::vector<QString> &getEmoteTooltips() const;
     const MessageColor &textElementColor() const;

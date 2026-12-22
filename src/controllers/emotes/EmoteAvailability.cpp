@@ -74,6 +74,15 @@ std::optional<EmotePtr> findUsableEmote(const ChannelPtr &channel,
         return findEmoteByName(name, *youtubeChannel->youtubeEmotes());
     }
 
+    // Personal emotes take precedence, matching how messages are rendered.
+    for (const auto &map : personalEmoteSets(channel))
+    {
+        if (auto emote = findEmoteByName(name, *map))
+        {
+            return emote;
+        }
+    }
+
     if (twitchChannel)
     {
         if (auto emote =
@@ -130,14 +139,6 @@ std::optional<EmotePtr> findUsableEmote(const ChannelPtr &channel,
             return emote;
         }
     }
-    for (const auto &map : personalEmoteSets(channel))
-    {
-        if (auto emote = findEmoteByName(name, *map))
-        {
-            return emote;
-        }
-    }
-
     if (auto emote = settings.enableFFZGlobalEmotes
                          ? getApp()->getFfzEmotes()->emote(name)
                          : std::nullopt)
@@ -179,6 +180,26 @@ bool emoteClickShouldSend(EmoteClickSendMode mode,
             return false;
     }
     return false;
+}
+
+std::optional<QString> emoteClickMessage(
+    const std::vector<EmotePtr> &tokens,
+    const std::function<std::optional<EmotePtr>(const EmoteName &)> &resolve)
+{
+    if (tokens.empty())
+    {
+        return std::nullopt;
+    }
+    QStringList names;
+    for (const auto &token : tokens)
+    {
+        if (!token || !isSameEmote(*token, resolve(token->name)))
+        {
+            return std::nullopt;
+        }
+        names.append(token->name.string);
+    }
+    return names.join(u' ');
 }
 
 }  // namespace chatterino

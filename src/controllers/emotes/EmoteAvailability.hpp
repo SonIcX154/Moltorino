@@ -10,8 +10,10 @@
 #include <Qt>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace chatterino {
 
@@ -34,5 +36,11 @@ bool isSameEmote(const Emote &clicked, const std::optional<EmotePtr> &resolved);
 /// Ctrl, Alt and Meta always opt out so they stay free for other actions.
 bool emoteClickShouldSend(EmoteClickSendMode mode,
                           Qt::KeyboardModifiers modifiers);
+
+/// The message to send for clicked emote tokens (layers and modifiers in copy
+/// order), or nothing if any token doesn't resolve to the same emote.
+std::optional<QString> emoteClickMessage(
+    const std::vector<EmotePtr> &tokens,
+    const std::function<std::optional<EmotePtr>(const EmoteName &)> &resolve);
 
 }  // namespace chatterino

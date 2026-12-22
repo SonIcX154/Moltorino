@@ -1171,6 +1171,21 @@ const std::vector<EmotePtr> &LayeredEmoteElement::getModifiers() const
     return this->modifierData_ ? this->modifierData_->modifiers : noModifiers;
 }
 
+std::vector<EmotePtr> LayeredEmoteElement::getCopyTokens() const
+{
+    if (this->modifierData_)
+    {
+        return this->modifierData_->copyTokens;
+    }
+    std::vector<EmotePtr> tokens;
+    tokens.reserve(this->emotes_.size());
+    for (const auto &emote : this->emotes_)
+    {
+        tokens.push_back(emote.ptr);
+    }
+    return tokens;
+}
+
 std::vector<LayeredEmoteElement::Emote> LayeredEmoteElement::getUniqueEmotes()
     const
 {

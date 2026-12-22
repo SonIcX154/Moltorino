@@ -44,3 +44,32 @@ TEST(EmoteClickSend, SameNameDifferentIdIsRejected)
     EXPECT_TRUE(isSameEmote(clicked, same));
     EXPECT_FALSE(isSameEmote(clicked, std::nullopt));
 }
+
+TEST(EmoteClickSend, MessageRequiresEveryTokenUsable)
+{
+    const auto base = std::make_shared<const Emote>(makeEmote("Wave", "a"));
+    const auto overlay =
+        std::make_shared<const Emote>(makeEmote("RainTime", "b"));
+    const auto modifier =
+        std::make_shared<const Emote>(makeEmote("FLIPX", "m"));
+
+    EmoteMap usable;
+    usable[base->name] = base;
+    usable[overlay->name] = overlay;
+    const auto resolve = [&](const EmoteName &name) -> std::optional<EmotePtr> {
+        auto it = usable.find(name);
+        if (it == usable.end())
+        {
+            return std::nullopt;
+        }
+        return it->second;
+    };
+
+    EXPECT_EQ(emoteClickMessage({base, overlay}, resolve), u"Wave RainTime");
+    EXPECT_EQ(emoteClickMessage({modifier, base}, resolve), std::nullopt);
+    EXPECT_EQ(emoteClickMessage({}, resolve), std::nullopt);
+    EXPECT_EQ(emoteClickMessage({nullptr}, resolve), std::nullopt);
+
+    usable[modifier->name] = modifier;
+    EXPECT_EQ(emoteClickMessage({modifier, base}, resolve), u"FLIPX Wave");
+}
