@@ -4,6 +4,7 @@
 
 #include "providers/repetitions/RepeatedMessageDetector.hpp"
 
+#include "messages/MessageElement.hpp"
 #include "singletons/Settings.hpp"
 
 #include <QDateTime>
@@ -66,6 +67,11 @@ std::optional<int> RepeatedMessageDetector::check(
 
     if (settings->repeatedMessagesOnlyModChannels &&
         !check.channelCanModerate)
+    {
+        return std::nullopt;
+    }
+
+    if (check.emoteOnly)
     {
         return std::nullopt;
     }
@@ -165,6 +171,23 @@ void RepeatedMessageDetector::clear()
 {
     this->channels_.clear();
     this->checksSinceCleanup_ = 0;
+}
+
+bool RepeatedMessageDetector::isEmoteOnly(
+    std::span<const std::unique_ptr<MessageElement>> elements)
+{
+    return !elements.empty() &&
+           std::ranges::all_of(elements, [](const auto &element) {
+               const auto flags = element->getFlags();
+               if (!flags.has(MessageElementFlag::EmoteImage) ||
+                   flags.has(MessageElementFlag::EmojiImage))
+               {
+                   return false;
+               }
+               const auto *emote =
+                   dynamic_cast<const EmoteElement *>(element.get());
+               return emote == nullptr || !emote->isTwitchGif();
+           });
 }
 
 QString RepeatedMessageDetector::normalizeMessage(const QString &message)

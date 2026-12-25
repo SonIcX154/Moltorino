@@ -8,9 +8,13 @@
 #include <QString>
 #include <QVector>
 
+#include <memory>
 #include <optional>
+#include <span>
 
 namespace chatterino {
+
+class MessageElement;
 
 struct RepeatedMessageCheck {
     QString channelID;
@@ -23,6 +27,7 @@ struct RepeatedMessageCheck {
     bool senderIsModerator = false;
     bool senderIsBroadcaster = false;
     bool senderIsVip = false;
+    bool emoteOnly = false;
 };
 
 class RepeatedMessageDetector final
@@ -33,6 +38,11 @@ public:
     std::optional<int> check(const RepeatedMessageCheck &check);
 
     void clear();
+
+    /// Whether all elements are Twitch or third-party emotes. Emojis, cheers
+    /// and GIFs don't count as emotes here.
+    static bool isEmoteOnly(
+        std::span<const std::unique_ptr<MessageElement>> elements);
 
 private:
     struct Entry {
