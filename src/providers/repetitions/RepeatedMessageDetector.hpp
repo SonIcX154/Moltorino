@@ -49,9 +49,7 @@ private:
     };
 
     struct UserCache {
-
-        std::optional<Entry> active;
-        std::optional<Entry> candidate;
+        QVector<Entry> streaks;
         QVector<SeenMessage> seenMessages;
         qint64 lastSeenAt = 0;
     };
