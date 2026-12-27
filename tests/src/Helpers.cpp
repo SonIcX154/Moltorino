@@ -656,3 +656,39 @@ TEST(Helpers, splitOnce)
     ASSERT_EQ(splitOnce(u"foo bar", u'z'), pair(u"foo bar", u""));
     ASSERT_EQ(splitOnce(u"", u'z'), pair(u"", u""));
 }
+
+TEST(Helpers, makeLongWordsBreakable)
+{
+    const QString zwsp(QChar(0x200B));
+    const QString word50(50, 'a');
+    const QString word51(51, 'a');
+    const auto broken51 = QStringList(51, "a").join(zwsp);
+
+    // Short words are untouched
+    EXPECT_EQ(makeLongWordsBreakable(""), "");
+    EXPECT_EQ(makeLongWordsBreakable("foo bar"), "foo bar");
+    EXPECT_EQ(makeLongWordsBreakable(word50 + " " + word50),
+              word50 + " " + word50);
+
+    EXPECT_EQ(makeLongWordsBreakable(word51), broken51);
+    EXPECT_EQ(makeLongWordsBreakable("foo " + word51 + "\nbar"),
+              "foo " + broken51 + "\nbar");
+
+    // Surrogate pairs stay together
+    EXPECT_EQ(makeLongWordsBreakable(QString(u"🍩"_qs).repeated(51)),
+              QStringList(51, u"🍩"_qs).join(zwsp));
+
+    // Tags, entities and style sheets in rich text stay intact
+    const QString link = "<a href=\"" + word51 + "\">";
+    EXPECT_EQ(makeLongWordsBreakable(link + word51 + "</a>"),
+              link + broken51 + "</a>");
+    EXPECT_EQ(makeLongWordsBreakable("<b>" + word50 + "&amp;</b>"),
+              "<b>" + QStringList(50, "a").join(zwsp) + zwsp + "&amp;</b>");
+    const QString style = "<style>." + word51 + "{color:red}</style>";
+    EXPECT_EQ(makeLongWordsBreakable(style + "foo"), style + "foo");
+
+    // Plain text isn't parsed as rich text
+    EXPECT_EQ(makeLongWordsBreakable("&amp;" + word50),
+              QStringList(("&amp;" + word50).split("", Qt::SkipEmptyParts))
+                  .join(zwsp));
+}

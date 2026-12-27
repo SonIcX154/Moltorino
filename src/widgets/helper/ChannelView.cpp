@@ -9199,7 +9199,7 @@ void ChannelView::setLinkInfoTooltip(LinkInfo *info)
 
     this->ensureTooltipWidget()->setOne({
         .image = thumbnail,
-        .text = info->tooltip(),
+        .text = makeLongWordsBreakable(info->tooltip()),
         .customWidth = thumbnailSize,
         .customHeight = thumbnailSize,
     });

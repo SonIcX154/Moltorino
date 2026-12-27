@@ -19,15 +19,18 @@
 #include <QSaveFile>
 #include <QStringBuilder>
 #include <QStringView>
+#include <QTextDocument>
 #include <QThreadPool>
 #include <QTimeZone>
 #include <QUuid>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -649,6 +652,85 @@ std::pair<QStringView, QStringView> splitOnce(QStringView haystack,
         haystack.sliced(0, idx),
         haystack.sliced(idx + 1),
     };
+}
+
+QString makeLongWordsBreakable(const QString &text)
+{
+    constexpr size_t maxWordLength = 50;
+    constexpr QChar zeroWidthSpace(0x200B);
+    static const QRegularExpression markup(
+        QStringLiteral(R"(<style\b.*?</style\s*>|<[^>]*>)"),
+        QRegularExpression::CaseInsensitiveOption |
+            QRegularExpression::DotMatchesEverythingOption);
+    static const QRegularExpression entity(QStringLiteral("&#?\\w+;"));
+
+    const bool isRichText = Qt::mightBeRichText(text);
+    const QStringView view(text);
+
+    QString result;
+    result.reserve(text.size());
+    // The characters (or entities) of the current word
+    std::vector<QStringView> word;
+
+    const auto flushWord = [&] {
+        const bool isLong = word.size() > maxWordLength;
+        for (size_t i = 0; i < word.size(); ++i)
+        {
+            if (isLong && i > 0)
+            {
+                result.append(zeroWidthSpace);
+            }
+            result.append(word[i]);
+        }
+        word.clear();
+    };
+    const auto matchLength = [&](const QRegularExpression &regex,
+                                 qsizetype pos) {
+        return regex
+            .match(text, pos, QRegularExpression::NormalMatch,
+                   QRegularExpression::AnchorAtOffsetMatchOption)
+            .capturedLength();
+    };
+
+    for (qsizetype pos = 0; pos < view.size();)
+    {
+        const auto c = view[pos];
+        qsizetype length = 1;
+        bool endsWord = c.isSpace();
+
+        if (isRichText && c == u'<')
+        {
+            if (const auto tagLength = matchLength(markup, pos); tagLength > 0)
+            {
+                length = tagLength;
+                endsWord = true;
+            }
+        }
+        else if (isRichText && c == u'&')
+        {
+            length = std::max<qsizetype>(1, matchLength(entity, pos));
+        }
+        else if (c.isHighSurrogate() && pos + 1 < view.size() &&
+                 view[pos + 1].isLowSurrogate())
+        {
+            length = 2;
+        }
+
+        const auto part = view.sliced(pos, length);
+        if (endsWord)
+        {
+            flushWord();
+            result.append(part);
+        }
+        else
+        {
+            word.push_back(part);
+        }
+        pos += length;
+    }
+    flushWord();
+
+    return result;
 }
 
 }  // namespace chatterino

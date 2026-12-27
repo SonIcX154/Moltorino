@@ -245,4 +245,9 @@ std::pair<QStringView, QStringView> splitOnce(QStringView haystack,
 std::pair<QStringView, QStringView> splitOnce(QStringView haystack,
                                               QChar needle) noexcept;
 
+/// Inserts zero-width spaces into words longer than 50 characters (e.g. URLs),
+/// so word-wrapping labels can break them. In rich text, tags, entities and
+/// style sheets are left alone.
+QString makeLongWordsBreakable(const QString &text);
+
 }  // namespace chatterino
