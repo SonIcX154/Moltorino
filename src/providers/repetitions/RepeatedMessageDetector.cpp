@@ -4,6 +4,7 @@
 
 #include "providers/repetitions/RepeatedMessageDetector.hpp"
 
+#include "messages/MessageElement.hpp"
 #include "singletons/Settings.hpp"
 
 #include <QDateTime>
@@ -70,6 +71,11 @@ std::optional<int> RepeatedMessageDetector::check(
         return std::nullopt;
     }
 
+    if (check.emoteOnly)
+    {
+        return std::nullopt;
+    }
+
     if (check.senderIsModerator || check.senderIsBroadcaster)
     {
         return std::nullopt;
@@ -121,56 +127,43 @@ std::optional<int> RepeatedMessageDetector::check(
     const int visibleThreshold =
         std::max(2, settings->repeatedMessagesRepetitionThreshold.getValue());
 
-    if (user.active &&
-        messagesMatch(normalized, user.active->normalizedMessage,
-                      sensitivityPercent))
+    auto best = user.streaks.end();
+    for (auto it = user.streaks.begin(); it != user.streaks.end(); ++it)
     {
-        user.active->repeatCount =
-            std::min(user.active->repeatCount + 1, MAX_REPEAT_COUNT);
-        user.active->messageID = check.messageID;
-        user.active->missesSinceMatch = 0;
-        user.active->expiresAt = now + CACHE_TTL_MS;
-        user.candidate = user.active;
-        this->enforceChannelLimit(channel);
-        if (user.active->repeatCount >= visibleThreshold)
+        if ((best == user.streaks.end() ||
+             it->repeatCount > best->repeatCount) &&
+            messagesMatch(normalized, it->normalizedMessage,
+                          sensitivityPercent))
         {
-            return user.active->repeatCount;
+            best = it;
         }
-        return std::nullopt;
+        it->missesSinceMatch++;
     }
 
-    if (user.active)
+    int repeatCount = 1;
+    if (best != user.streaks.end())
     {
-        user.active->missesSinceMatch++;
-        if (user.active->missesSinceMatch >= MAX_ACTIVE_STREAK_MISSES)
-        {
-            user.active.reset();
-        }
-    }
-
-    if (user.candidate &&
-        messagesMatch(normalized, user.candidate->normalizedMessage,
-                      sensitivityPercent))
-    {
-        user.candidate->repeatCount =
-            std::min(user.candidate->repeatCount + 1, MAX_REPEAT_COUNT);
-        user.candidate->messageID = check.messageID;
-        user.candidate->expiresAt = now + CACHE_TTL_MS;
+        repeatCount = std::min(best->repeatCount + 1, MAX_REPEAT_COUNT);
+        best->repeatCount = repeatCount;
+        best->messageID = check.messageID;
+        best->missesSinceMatch = 0;
+        best->expiresAt = now + CACHE_TTL_MS;
     }
     else
     {
-        user.candidate = makeEntry(normalized, check.messageID, now);
+        user.streaks.append(makeEntry(normalized, check.messageID, now));
     }
 
-    if (user.candidate->repeatCount >= visibleThreshold)
-    {
-        user.candidate->missesSinceMatch = 0;
-        user.active = user.candidate;
-        this->enforceChannelLimit(channel);
-        return user.active->repeatCount;
-    }
+    user.streaks.removeIf([](const Entry &streak) {
+        return streak.missesSinceMatch >= MAX_ACTIVE_STREAK_MISSES;
+    });
 
     this->enforceChannelLimit(channel);
+
+    if (repeatCount >= visibleThreshold)
+    {
+        return repeatCount;
+    }
     return std::nullopt;
 }
 
@@ -178,6 +171,23 @@ void RepeatedMessageDetector::clear()
 {
     this->channels_.clear();
     this->checksSinceCleanup_ = 0;
+}
+
+bool RepeatedMessageDetector::isEmoteOnly(
+    std::span<const std::unique_ptr<MessageElement>> elements)
+{
+    return !elements.empty() &&
+           std::ranges::all_of(elements, [](const auto &element) {
+               const auto flags = element->getFlags();
+               if (!flags.has(MessageElementFlag::EmoteImage) ||
+                   flags.has(MessageElementFlag::EmojiImage))
+               {
+                   return false;
+               }
+               const auto *emote =
+                   dynamic_cast<const EmoteElement *>(element.get());
+               return emote == nullptr || !emote->isTwitchGif();
+           });
 }
 
 QString RepeatedMessageDetector::normalizeMessage(const QString &message)
@@ -338,14 +348,9 @@ void RepeatedMessageDetector::rememberMessageID(UserCache &user,
 
 void RepeatedMessageDetector::cleanupUser(UserCache &user, qint64 now)
 {
-    if (user.active && user.active->expiresAt <= now)
-    {
-        user.active.reset();
-    }
-    if (user.candidate && user.candidate->expiresAt <= now)
-    {
-        user.candidate.reset();
-    }
+    user.streaks.removeIf([now](const Entry &streak) {
+        return streak.expiresAt <= now;
+    });
 
     user.seenMessages.erase(
         std::remove_if(user.seenMessages.begin(), user.seenMessages.end(),
@@ -361,8 +366,7 @@ void RepeatedMessageDetector::cleanupChannel(ChannelCache &channel, qint64 now)
     {
         this->cleanupUser(it.value(), now);
 
-        if (!it.value().active && !it.value().candidate &&
-            it.value().seenMessages.isEmpty())
+        if (it.value().streaks.isEmpty() && it.value().seenMessages.isEmpty())
         {
             it = channel.erase(it);
         }

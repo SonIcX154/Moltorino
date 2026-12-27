@@ -276,7 +276,7 @@ QString stripTrailingDuplicateBypassSuffix(const QString &content)
 
 void appendRepeatedMessageCounter(MessageBuilder &builder, Channel *channel,
                                   Communi::TagsRef tags, const QString &content,
-                                  bool senderIsBroadcaster)
+                                  bool senderIsBroadcaster, bool emoteOnly)
 {
     auto *detector = getApp()->getRepeatedMessageDetector();
     if (detector == nullptr)
@@ -297,6 +297,7 @@ void appendRepeatedMessageCounter(MessageBuilder &builder, Channel *channel,
         .senderIsBroadcaster = senderIsBroadcaster ||
                                hasBadge(badges, u"broadcaster"_s),
         .senderIsVip = hasBadge(badges, u"vip"_s),
+        .emoteOnly = emoteOnly,
     };
 
     auto count = detector->check(check);
@@ -2099,10 +2100,13 @@ std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeIrcMessage(
         // words
         QStringList splits = content.split(' ');
 
+        const auto elementsBeforeWords = builder->elements.size();
         builder.addWords(splits, twitchEmotes, twitchGifs, textState,
                          gigantifiedEmoteStart);
+        const bool emoteOnly = RepeatedMessageDetector::isEmoteOnly(
+            std::span(builder->elements).subspan(elementsBeforeWords));
         appendRepeatedMessageCounter(builder, channel, tags, content,
-                                     senderIsBroadcaster);
+                                     senderIsBroadcaster, emoteOnly);
 
         QString stylizedUsername =
             stylizeUsername(builder->loginName, builder.message());
