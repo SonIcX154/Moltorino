@@ -71,7 +71,43 @@ void addOrReplaceChannelTimeout(const Buf &buffer, MessagePtr message,
     auto timeoutStackStyle = static_cast<TimeoutStackStyle>(
         getSettings()->timeoutStackStyle.getValue());
 
-    for (auto i = snapshotLength - 1; i >= end; --i)
+    // Twitch sends each action twice: through IRC without the moderator and, if
+    // we moderate the channel, through EventSub (PubSub flag) with their name.
+    // Keep only the latter. The IRC message doesn't say if the action came from
+    // a shared chat, and both can arrive in any order around user messages.
+    const bool isNamed = message->flags.has(MessageFlag::PubSub);
+    for (auto i = snapshotLength - 1; i >= 0; --i)
+    {
+        const MessagePtr &s = buffer[i];
+
+        if (s->serverReceivedTime < minimumTime)
+        {
+            break;
+        }
+
+        if (s->timeoutUser != message->timeoutUser)
+        {
+            continue;
+        }
+
+        if (s->flags.has(MessageFlag::Untimeout))
+        {
+            break;
+        }
+
+        if (s->flags.has(MessageFlag::Timeout) &&
+            s->flags.has(MessageFlag::PubSub) != isNamed)
+        {
+            if (isNamed)
+            {
+                replaceMessage(i, s, message);
+            }
+            shouldAddMessage = false;
+            break;
+        }
+    }
+
+    for (auto i = snapshotLength - 1; shouldAddMessage && i >= end; --i)
     {
         const MessagePtr &s = buffer[i];
 
@@ -107,19 +143,6 @@ void addOrReplaceChannelTimeout(const Buf &buffer, MessagePtr message,
         if (s->flags.has(MessageFlag::Timeout) &&
             s->timeoutUser == message->timeoutUser)
         {
-            if (message->flags.has(MessageFlag::PubSub) &&
-                !s->flags.has(MessageFlag::PubSub))
-            {
-                replaceMessage(i, s, message);
-                shouldAddMessage = false;
-                break;
-            }
-            if (!message->flags.has(MessageFlag::PubSub) &&
-                s->flags.has(MessageFlag::PubSub))
-            {
-                shouldAddMessage = false;
-                break;
-            }
             if (timeoutStackStyle == TimeoutStackStyle::DontStack)
             {
                 break;
