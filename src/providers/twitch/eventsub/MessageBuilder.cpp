@@ -5,6 +5,7 @@
 #include "providers/twitch/eventsub/MessageBuilder.hpp"
 
 #include "Application.hpp"
+#include "common/LinkParser.hpp"
 #include "common/Literals.hpp"
 #include "messages/Emote.hpp"
 #include "messages/Image.hpp"
@@ -314,6 +315,29 @@ void mergeAdjacentTwitchMatches(automod::HoldData &data)
     data.twitchMatches = std::move(merged);
 }
 
+void appendLinkMatches(automod::HoldData &data)
+{
+    const QStringView text = data.messageText;
+    for (const auto word : text.split(u' '))
+    {
+        const auto parsed = linkparser::parse(word);
+        if (!parsed)
+        {
+            continue;
+        }
+        data.twitchMatches.push_back({
+            .start = parsed->link.data() - text.data(),
+            .length = parsed->link.size(),
+            .color = defaultAutoModMatchColor(),
+            // The rule name would be shown on hover instead of the link preview
+            .ruleName = {},
+            .pattern = parsed->link.toString(),
+            .source = HighlightMatchSource::AutoMod,
+            .style = HighlightMatchStyle::Fill,
+        });
+    }
+}
+
 QString displayAutoModCategory(QString category)
 {
     category.replace(u'_', u' ');
@@ -345,6 +369,10 @@ void fillAutoModReason(automod::HoldData &data, const std::string &reason)
     data.reasonCategory =
         displayAutoModCategory(QString::fromStdString(reason));
     data.reasonSummary = data.reasonCategory;
+    if (reason == "blocked_link")
+    {
+        appendLinkMatches(data);
+    }
 }
 
 void fillAutoModReason(automod::HoldData &data,
