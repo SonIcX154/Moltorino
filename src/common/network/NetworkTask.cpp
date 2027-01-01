@@ -18,6 +18,9 @@
 #include <QSaveFile>
 #include <QtConcurrent>
 
+#include <algorithm>
+#include <chrono>
+
 #ifndef signals
 #    define signals public
 #endif
@@ -25,6 +28,12 @@
 #undef signals
 
 namespace {
+
+using namespace std::chrono_literals;
+
+/// Limit for DNS, connecting and queueing, i.e. everything before a request is
+/// sent. Falling back to a second DNS server alone can take over 7 seconds.
+constexpr std::chrono::milliseconds MIN_CONNECT_TIMEOUT = 30s;
 
 const char *seventvHttp1Key(const QUrl &url)
 {
@@ -98,14 +107,19 @@ void NetworkTask::run()
     {
         this->timer_ = new QTimer(this);
         this->timer_->setSingleShot(true);
-        this->timer_->start(timeout.value());
         QObject::connect(this->timer_, &QTimer::timeout, this,
                          &NetworkTask::timeout);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 3, 0)
+        // Requests with an HTTP/1 fallback should reach it quickly.
+        this->timer_->start(this->http1Key_
+                                ? *timeout
+                                : std::max(*timeout, MIN_CONNECT_TIMEOUT));
         QObject::connect(this->reply_, &QNetworkReply::requestSent, this,
                          [this]() {
                              this->timer_->start(*this->data_->timeout);
                          });
+#else
+        this->timer_->start(*timeout);
 #endif
     }
 
